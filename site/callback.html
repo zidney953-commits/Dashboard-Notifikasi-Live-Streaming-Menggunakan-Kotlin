@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Menghubungkan TikTok – MyStreaming</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="legal.css">
+  <style>
+    [hidden] { display: none !important; }
+    .box { text-align: center; padding: 56px 20px; }
+    .box img { width: 84px; height: 84px; border-radius: 22px; box-shadow: 0 14px 32px rgba(37,99,235,.25); }
+    .box h1 { font-size: 24px; margin: 20px 0 8px; }
+    .spinner {
+      width: 34px; height: 34px; margin: 24px auto 0; border-radius: 50%;
+      border: 4px solid var(--border); border-top-color: var(--blue);
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn {
+      display: inline-block; margin-top: 20px; padding: 12px 22px; border-radius: 14px;
+      background: linear-gradient(90deg, var(--blue), var(--purple)); color: #fff; text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap box" style="margin-top:48px">
+    <img src="icon.png" alt="MyStreaming">
+    <h1 id="title">Menghubungkan akun TikTok…</h1>
+    <p id="msg">Mohon tunggu, kamu akan diarahkan kembali ke MyStreaming.</p>
+    <div class="spinner" id="spin"></div>
+    <a class="btn" id="manual" href="#" hidden>Lanjutkan</a>
+  </main>
+
+  <script>
+    // TikTok mengarahkan ke halaman ini (Redirect URI) dengan ?code=...&state=...
+    // Halaman ini meneruskan parameter tersebut ke backend MyStreaming.
+    // Alamat backend dibawa di dalam `state` (bagian setelah titik, base64url),
+    // sehingga bisa dari laptop (localhost) maupun HP (IP laptop di Wi-Fi yang sama).
+    const DEFAULT_BACKEND = 'http://localhost:3000';
+
+    function isPrivate(urlText) {
+      try {
+        const u = new URL(urlText);
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+        const h = u.hostname;
+        if (h === 'localhost' || h === '127.0.0.1' || h === '10.0.2.2') return true;
+        if (/^10\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h)) return true;
+        const m = h.match(/^172\.(\d+)\.\d+\.\d+$/);
+        return !!(m && +m[1] >= 16 && +m[1] <= 31);
+      } catch (e) { return false; }
+    }
+
+    function backendFromState(state) {
+      try {
+        const part = (state || '').split('.')[1];
+        if (!part) return DEFAULT_BACKEND;
+        const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+        const decoded = atob(b64 + '==='.slice((b64.length + 3) % 4));
+        return isPrivate(decoded) ? new URL(decoded).origin : DEFAULT_BACKEND;
+      } catch (e) { return DEFAULT_BACKEND; }
+    }
+
+    const params = new URLSearchParams(location.search);
+    const BACKEND_CALLBACK = backendFromState(params.get('state')) + '/api/tiktok/callback';
+    const title = document.getElementById('title');
+    const msg = document.getElementById('msg');
+    const spin = document.getElementById('spin');
+    const manual = document.getElementById('manual');
+
+    if (!params.has('code') && !params.has('error')) {
+      title.textContent = 'Halaman callback MyStreaming';
+      msg.textContent = 'Halaman ini dipakai otomatis saat login dengan TikTok. Tidak ada yang perlu dilakukan di sini.';
+      spin.hidden = true;
+    } else {
+      const target = BACKEND_CALLBACK + '?' + params.toString();
+      manual.href = target;
+      // Bersihkan kode dari riwayat browser sebelum pindah halaman.
+      history.replaceState(null, '', location.pathname);
+      location.replace(target);
+      setTimeout(() => {
+        title.textContent = 'Belum berpindah?';
+        msg.textContent = 'Pastikan backend MyStreaming sedang berjalan di laptop ini, lalu klik tombol di bawah.';
+        spin.hidden = true;
+        manual.hidden = false;
+      }, 3000);
+    }
+  </script>
+</body>
+</html>

@@ -1,12 +1,12 @@
 {
-    "name": "dashboard_live_streaming_flutter",
-    "short_name": "dashboard_live_streaming_flutter",
+    "name": "MyStreaming",
+    "short_name": "MyStreaming",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#EEF3FF",
+    "theme_color": "#2563EB",
+    "description": "MyStreaming - Dashboard Notifikasi Live Streaming",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

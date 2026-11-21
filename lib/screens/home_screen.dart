@@ -1,152 +1,270 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
-import '../models/app_notification.dart';
-import '../models/live_stream.dart';
+import '../controllers/live_controller.dart';
+import '../controllers/notification_controller.dart';
+import '../theme/app_theme.dart';
+import '../utils/responsive.dart';
+import '../utils/time_format.dart';
+import '../widgets/common.dart';
+import '../widgets/logo_mark.dart';
 import '../widgets/status_badge.dart';
+import 'session_form_page.dart';
 
+/// Dashboard utama (state dari [LiveController] GetX).
+///
+/// - Belum live  : kartu "Belum memulai live" + tombol Mulai Live,
+///                 semua ringkasan bernilai 0.
+/// - Sedang live : kartu berisi judul live kita, ringkasan berjalan realtime.
 class HomeScreen extends StatelessWidget {
-  final LiveStream live;
-  final List<AppNotification> notifications;
   final VoidCallback onOpenLive;
-  final VoidCallback onAddNotification;
+  final VoidCallback onNotifications;
 
   const HomeScreen({
     super.key,
-    required this.live,
-    required this.notifications,
     required this.onOpenLive,
-    required this.onAddNotification,
+    required this.onNotifications,
   });
-
-  int get unreadCount => notifications.where((item) => !item.isRead).length;
 
   @override
   Widget build(BuildContext context) {
-    return RefreshIndicator(
-      onRefresh: () async {
-        await Future.delayed(const Duration(milliseconds: 500));
+    final live = Get.find<LiveController>();
+    final notif = Get.find<NotificationController>();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= Breakpoints.tablet;
+        final padding = wide ? 28.0 : 20.0;
+        return RefreshIndicator(
+          onRefresh: live.refreshStatus,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(padding, 16, padding, 24),
+            children: [
+              MaxWidth(
+                maxWidth: 1100,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Obx(
+                      () => _Header(
+                        unreadCount: notif.unreadCount,
+                        onNotifications: onNotifications,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Obx(
+                      () => live.isLive
+                          ? _LiveCard(
+                              live: live,
+                              large: wide,
+                              onOpen: onOpenLive,
+                            )
+                          : _OfflineCard(live: live, large: wide),
+                    ),
+                    const SizedBox(height: 24),
+                    _SummaryHeader(live: live),
+                    _StatsGrid(live: live, columns: wide ? 4 : 2),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
       },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Header
+// ---------------------------------------------------------------------------
+class _Header extends StatelessWidget {
+  final int unreadCount;
+  final VoidCallback onNotifications;
+
+  const _Header({required this.unreadCount, required this.onNotifications});
+
+  static String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 11) return 'Selamat pagi';
+    if (h < 15) return 'Selamat siang';
+    if (h < 18) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final showLogo = Breakpoints.of(context) == DeviceKind.phone;
+    return Row(
+      children: [
+        if (showLogo) ...[const AppLogo(size: 46), const SizedBox(width: 12)],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_greeting()} 👋',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 2),
+              GradientText(
+                'MyStreaming',
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Material(
+          color: theme.cardTheme.color,
+          elevation: theme.brightness == Brightness.dark ? 0 : 3,
+          shadowColor: AppColors.blue.withValues(alpha: 0.15),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: theme.colorScheme.outlineVariant),
+          ),
+          child: IconButton(
+            onPressed: onNotifications,
+            tooltip: 'Notifikasi',
+            color: theme.colorScheme.primary,
+            icon: Badge(
+              isLabelVisible: unreadCount > 0,
+              label: Text('$unreadCount'),
+              child: const Icon(Icons.notifications_none_rounded),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kartu saat BELUM live
+// ---------------------------------------------------------------------------
+class _OfflineCard extends StatelessWidget {
+  final LiveController live;
+  final bool large;
+
+  const _OfflineCard({required this.live, required this.large});
+
+  Future<void> _openStartForm(BuildContext context) async {
+    final message = await Get.to<String>(
+      () => const SessionFormPage(startNow: true),
+      routeName: '/live/mulai',
+    );
+    if (message != null && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final reachable = live.reachable.value || !live.loaded.value;
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Text(
-            'Selamat datang 👋',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Pantau status live streaming dan notifikasi dalam satu dashboard.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(
-                child: _SummaryCard(
-                  title: 'Status Live',
-                  value: live.isLive ? 'LIVE' : 'OFFLINE',
-                  icon: Icons.live_tv,
+          Positioned(
+            right: -50,
+            top: -50,
+            child: Container(
+              width: large ? 220 : 170,
+              height: large ? 220 : 170,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.purple.withValues(alpha: 0.14),
+                    AppColors.blue.withValues(alpha: 0.0),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SummaryCard(
-                  title: 'Penonton',
-                  value: '${live.viewers}',
-                  icon: Icons.people_alt_outlined,
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _SummaryCard(
-                  title: 'Notifikasi',
-                  value: '$unreadCount baru',
-                  icon: Icons.notifications_active_outlined,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _SummaryCard(
-                  title: 'Mulai Live',
-                  value: live.startedAt,
-                  icon: Icons.schedule,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Card(
-            clipBehavior: Clip.antiAlias,
+          Padding(
+            padding: EdgeInsets.all(large ? 28 : 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: double.infinity,
-                  height: 160,
-                  color: Colors.indigo.shade50,
-                  child: const Center(
-                    child: Icon(Icons.live_tv, size: 64),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      StatusBadge(isLive: live.isLive),
-                      const SizedBox(height: 10),
-                      Text(
-                        live.title,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
+                const StatusBadge(isLive: false),
+                SizedBox(height: large ? 28 : 20),
+                Row(
+                  children: [
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(
+                        color: scheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Icon(
+                        Icons.videocam_off_rounded,
+                        color: scheme.primary,
+                        size: 28,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Belum memulai live',
+                            style:
+                                (large
+                                        ? theme.textTheme.headlineSmall
+                                        : theme.textTheme.titleLarge)
+                                    ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            reachable
+                                ? 'Mulai siaran agar penonton mendapat '
+                                      'notifikasi dan data tampil realtime.'
+                                : 'Backend tidak terhubung. Pastikan server '
+                                      'MyStreaming berjalan.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: reachable
+                                  ? scheme.onSurfaceVariant
+                                  : AppColors.live,
                             ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(live.channel),
-                      const SizedBox(height: 8),
-                      Text(live.description),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: onOpenLive,
-                          icon: const Icon(Icons.play_arrow),
-                          label: const Text('Lihat Detail Live'),
-                        ),
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: large ? 260 : double.infinity,
+                    ),
+                    child: GradientButton(
+                      onPressed: live.reachable.value
+                          ? () => _openStartForm(context)
+                          : null,
+                      icon: Icons.sensors_rounded,
+                      label: 'Mulai Live',
+                    ),
                   ),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'Simulasi Sistem',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(
-                child: Icon(Icons.notifications_active),
-              ),
-              title: const Text('Simulasikan notifikasi masuk'),
-              subtitle: const Text(
-                'Tombol ini meniru notifikasi yang nantinya dikirim FCM.',
-              ),
-              trailing: IconButton(
-                onPressed: onAddNotification,
-                icon: const Icon(Icons.add_alert),
-              ),
             ),
           ),
         ],
@@ -155,37 +273,386 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-class _SummaryCard extends StatelessWidget {
-  final String title;
-  final String value;
-  final IconData icon;
+// ---------------------------------------------------------------------------
+// Kartu saat SEDANG live
+// ---------------------------------------------------------------------------
+class _LiveCard extends StatelessWidget {
+  final LiveController live;
+  final bool large;
+  final VoidCallback onOpen;
 
-  const _SummaryCard({
-    required this.title,
-    required this.value,
-    required this.icon,
+  const _LiveCard({
+    required this.live,
+    required this.large,
+    required this.onOpen,
   });
+
+  Future<void> _confirmEnd(BuildContext context) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Akhiri live?'),
+        content: Text(
+          'Siaran "${live.session.value?.title ?? ''}" akan diakhiri untuk semua penonton.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.live,
+              minimumSize: const Size(0, 44),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Akhiri'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    final error = await live.endLive();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error ?? 'Live diakhiri.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    final theme = Theme.of(context);
+    final started = live.startedAtLocal;
+    final startText = started == null
+        ? '-'
+        : '${started.hour.toString().padLeft(2, '0')}.'
+              '${started.minute.toString().padLeft(2, '0')}';
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.blue.withValues(alpha: 0.30),
+            blurRadius: 30,
+            offset: const Offset(0, 14),
+          ),
+        ],
+      ),
+      child: Material(
+        borderRadius: BorderRadius.circular(26),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: const BoxDecoration(gradient: AppColors.heroGradient),
+          child: InkWell(
+            onTap: onOpen,
+            child: Stack(
+              children: [
+                Positioned(
+                  right: -60,
+                  top: -60,
+                  child: _Ring(size: large ? 260 : 200),
+                ),
+                Positioned(
+                  right: large ? 120 : 40,
+                  bottom: -70,
+                  child: _Ring(size: large ? 160 : 120),
+                ),
+                Padding(
+                  padding: EdgeInsets.all(large ? 28 : 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          const StatusBadge(isLive: true, onDark: true),
+                          _GlassChip(
+                            icon: Icons.visibility_rounded,
+                            label: '${live.viewers.value} menonton',
+                          ),
+                          _EverySecond(
+                            builder: (_) => _GlassChip(
+                              icon: Icons.timer_outlined,
+                              label: formatDuration(live.duration),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: large ? 40 : 24),
+                      Text(
+                        live.session.value?.title ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            (large
+                                    ? theme.textTheme.headlineSmall
+                                    : theme.textTheme.titleLarge)
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${live.session.value?.category ?? 'Umum'} • mulai $startText',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: onOpen,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.indigo,
+                              ),
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              label: const Text('Lihat detail'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _confirmEnd(context),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 52),
+                              foregroundColor: Colors.white,
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.6),
+                                width: 1.4,
+                              ),
+                            ),
+                            icon: const Icon(Icons.stop_rounded),
+                            label: const Text('Akhiri'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ringkasan realtime
+// ---------------------------------------------------------------------------
+class _SummaryHeader extends StatelessWidget {
+  final LiveController live;
+  const _SummaryHeader({required this.live});
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        const Expanded(child: SectionHeader(title: 'Ringkasan')),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: live.isLive
+                      ? AppColors.success
+                      : theme.colorScheme.outline,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                live.isLive ? 'Realtime' : 'Menunggu live',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StatsGrid extends StatelessWidget {
+  final LiveController live;
+  final int columns;
+
+  const _StatsGrid({required this.live, required this.columns});
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _build(context));
+
+  Widget _build(BuildContext context) {
+    final on = live.isLive;
+    return GridView(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: 140,
+      ),
+      children: [
+        StatCard(
+          label: 'Penonton',
+          value: compactNumber(on ? live.viewers.value : 0),
+          icon: Icons.visibility_rounded,
+          color: AppColors.blue,
+          secondColor: AppColors.blueLight,
+        ),
+        StatCard(
+          label: 'Puncak penonton',
+          value: compactNumber(on ? live.peakViewers.value : 0),
+          icon: Icons.trending_up_rounded,
+          color: AppColors.purple,
+          secondColor: AppColors.purpleLight,
+        ),
+        // Durasi diperbarui tiap detik tanpa menggambar ulang seluruh dashboard.
+        _EverySecond(
+          enabled: on,
+          builder: (_) => StatCard(
+            label: 'Durasi live',
+            value: on ? formatDuration(live.duration) : '00:00:00',
+            icon: Icons.timer_outlined,
+            color: AppColors.indigo,
+            secondColor: AppColors.blue,
+          ),
+        ),
+        // Latensi = waktu pulang-pergi permintaan terakhir ke backend.
+        Obx(() {
+          // Selalu baca nilai reaktif agar Obx terdaftar sebagai pendengar.
+          final ms = live.latencyMs.value;
+          return StatCard(
+            label: 'Latensi pembaruan',
+            value: '${on ? ms : 0} ms',
+            icon: Icons.speed_rounded,
+            color: AppColors.blue,
+            secondColor: AppColors.purple,
+          );
+        }),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Penggambar ulang tiap detik (hanya bagian kecil, mis. durasi)
+// ---------------------------------------------------------------------------
+class _EverySecond extends StatefulWidget {
+  final WidgetBuilder builder;
+  final bool enabled;
+
+  const _EverySecond({required this.builder, this.enabled = true});
+
+  @override
+  State<_EverySecond> createState() => _EverySecondState();
+}
+
+class _EverySecondState extends State<_EverySecond> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _EverySecond oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.enabled != widget.enabled) _sync();
+  }
+
+  void _sync() {
+    _timer?.cancel();
+    _timer = widget.enabled
+        ? Timer.periodic(const Duration(seconds: 1), (_) {
+            if (mounted) setState(() {});
+          })
+        : null;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context);
+}
+
+// ---------------------------------------------------------------------------
+// Ornamen
+// ---------------------------------------------------------------------------
+class _Ring extends StatelessWidget {
+  final double size;
+  const _Ring({required this.size});
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon),
-            const SizedBox(height: 12),
-            Text(title),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-          ],
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: size * 0.12,
         ),
+      ),
+    );
+  }
+}
+
+class _GlassChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _GlassChip({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
 {
-    "java.compile.nullAnalysis.mode": "automatic"
+  "java.compile.nullAnalysis.mode": "automatic",
+  "cmake.sourceDirectory": "D:/dashboard_live_streaming_flutter_fixed/dashboard_live_streaming_flutter/windows"
 }

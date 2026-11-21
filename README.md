@@ -1,41 +1,55 @@
-# Dashboard Notifikasi Live Streaming - Flutter
+# MyStreaming
 
-Prototype aplikasi untuk tugas **Perancangan dan Pengembangan Aplikasi Dashboard Notifikasi Live Streaming Berbasis Flutter**.
+Aplikasi **Dashboard Notifikasi Live Streaming** berbasis **Flutter (Dart)** untuk Android.
 
-## Fitur prototype
-- Dashboard status live streaming
-- Jumlah penonton
-- Waktu mulai live
-- Daftar notifikasi
-- Tandai notifikasi sebagai dibaca
-- Detail live streaming
-- Pengaturan notifikasi
-- Simulasi notifikasi masuk tanpa Firebase
+## Fitur
+- Dashboard dengan kartu live (status LIVE berkedip, jumlah penonton, waktu mulai)
+- Ringkasan statistik dan notifikasi terbaru
+- Halaman notifikasi: badge jumlah belum dibaca, tandai dibaca, geser untuk hapus (bisa diurungkan)
+- Halaman detail live streaming
+- Pengaturan: tema Sistem/Terang/Gelap, notifikasi & suara, status koneksi backend/TikTok
+- Simulasi notifikasi masuk (pengganti FCM untuk sementara)
 
-## Menjalankan di VS Code
-1. Pastikan Flutter SDK sudah terpasang.
-2. Buka folder project ini di VS Code.
-3. Jalankan `flutter doctor`.
-4. Jalankan `flutter pub get`.
-5. Pilih device/emulator.
-6. Jalankan `flutter run` atau tekan F5.
+## Struktur
+```
+lib/
+  main.dart                 # root app + bottom navigation
+  theme/app_theme.dart      # warna, tema terang & gelap
+  models/                   # LiveStream, AppNotification
+  screens/                  # home, notifications, live_detail, settings
+  widgets/                  # StatusBadge, StatCard, NotificationTile, dll.
+  utils/time_format.dart    # "5 menit lalu", "1,3 rb"
+backend/server.js           # API Express (status TikTok, OAuth awal)
+```
 
-## Tahap berikutnya
-Tambahkan Firebase Cloud Messaging (FCM) untuk notifikasi push nyata dan backend/API untuk mengambil status live streaming secara real-time.
-
-
-## Jika muncul error `Widget`, `State`, `BuildContext`, atau `runApp` tidak ditemukan
-
-Error tersebut biasanya muncul ketika file Flutter dijalankan menggunakan tool Dart biasa, atau dependensi Flutter belum disiapkan. Jalankan perintah berikut dari folder proyek yang berisi `pubspec.yaml`:
-
+## Menjalankan
 ```bash
-flutter doctor
 flutter pub get
 flutter run
 ```
+Jangan jalankan dengan `dart lib/main.dart`; gunakan `flutter run` dari folder yang berisi `pubspec.yaml`.
 
-Jangan jalankan `dart lib/main.dart` untuk menjalankan aplikasi ini. Pastikan folder yang dibuka di VS Code adalah folder proyek ini (folder yang langsung berisi `pubspec.yaml`), bukan folder `lib` atau folder induknya.
+## Backend (opsional)
+```bash
+cd backend
+npm install
+node server.js
+```
+Di HP, `localhost` berarti HP itu sendiri. Default aplikasi memakai `http://10.0.2.2:3000` (laptop dilihat dari emulator).
+Untuk HP asli, sambungkan HP & laptop ke Wi-Fi yang sama lalu build dengan IP laptop:
+```bash
+flutter build apk --release --dart-define=BACKEND_URL=http://192.168.x.x:3000
+```
 
-Di VS Code, pasang ekstensi Flutter (ekstensi Dart akan ikut digunakan), buka folder proyek melalui **File > Open Folder**, lalu jalankan perintah di atas pada terminal bawaan VS Code. Jika `flutter` tidak dikenali, instal Flutter SDK dan tambahkan folder `flutter/bin` ke `PATH`.
+## Membuat APK
+```bash
+flutter build apk --release
+```
+Hasil: `build/app/outputs/flutter-apk/app-release.apk`.
 
-Untuk Windows, file `JALANKAN_FLUTTER_WINDOWS.bat` dapat digunakan untuk mengambil dependensi dan menjalankan aplikasi.
+Catatan: APK masih ditandatangani dengan debug key — cukup untuk dipasang langsung di HP,
+tetapi perlu keystore sendiri sebelum diunggah ke Play Store.
+
+## Tahap berikutnya
+- Firebase Cloud Messaging (FCM) untuk push notification nyata
+- Ambil data live streaming secara real-time dari backend

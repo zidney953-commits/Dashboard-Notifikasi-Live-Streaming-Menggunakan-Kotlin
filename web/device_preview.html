@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MyStreaming – Preview Perangkat</title>
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <style>
+    :root {
+      --bg: #0b0d13;
+      --panel: #151924;
+      --border: #262b3a;
+      --text: #e8eaf2;
+      --muted: #8b91a7;
+      --accent: #4f46e5;
+      --accent-soft: rgba(79, 70, 229, .22);
+      --bezel: #1d2130;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      background: radial-gradient(1200px 600px at 50% -10%, #1b1f33 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- Toolbar ---------- */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(21, 25, 36, .8);
+      backdrop-filter: blur(8px);
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 18px; }
+    .logo {
+      width: 32px; height: 32px; border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #4f46e5, #7c3aed);
+      display: grid; place-items: center;
+    }
+    .logo svg { width: 18px; height: 18px; fill: #fff; }
+    .brand small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
+    .spacer { flex: 1; }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .segmented button, .ghost {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: background .15s, color .15s;
+    }
+    .segmented button:hover, .ghost:hover { color: var(--text); }
+    .segmented button.active { background: var(--accent-soft); color: #fff; box-shadow: inset 0 0 0 1px rgba(99,102,241,.55); }
+    .segmented svg, .ghost svg { width: 18px; height: 18px; fill: currentColor; }
+    .ghost { border: 1px solid var(--border); background: var(--panel); }
+    .ghost:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ---------- Stage ---------- */
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      padding: 24px;
+      overflow: hidden;
+    }
+    .device { display: none; flex-direction: column; align-items: center; gap: 12px; }
+    .device.show { display: flex; }
+    .label { color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .3px; }
+    .label b { color: var(--text); }
+
+    /* Wadah yang diskalakan; ukuran sebenarnya diatur lewat JS. */
+    .scaler { position: relative; }
+    .frame {
+      position: absolute; top: 0; left: 0;
+      transform-origin: top left;
+      background: var(--bezel);
+      box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 0 2px #2c3247;
+    }
+    .frame iframe {
+      display: block;
+      border: 0;
+      background: #0f1117;
+    }
+
+    /* HP */
+    .phone .frame { padding: 14px; border-radius: 52px; }
+    .phone iframe { border-radius: 40px; }
+    .phone .notch {
+      position: absolute; top: 24px; left: 50%; transform: translateX(-50%);
+      width: 110px; height: 30px; border-radius: 20px; background: #000; z-index: 2;
+    }
+
+    /* Tablet */
+    .tablet .frame { padding: 22px; border-radius: 36px; }
+    .tablet iframe { border-radius: 18px; }
+
+    /* Laptop */
+    .laptop .frame { padding: 18px 18px 26px; border-radius: 18px 18px 6px 6px; }
+    .laptop iframe { border-radius: 6px; }
+    .laptop .base {
+      position: absolute; left: -7%; right: -7%; bottom: -26px; height: 26px;
+      background: linear-gradient(#2a3044, #171b27);
+      border-radius: 0 0 22px 22px;
+    }
+    .laptop .base::before {
+      content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+      width: 18%; height: 8px; background: #11141d; border-radius: 0 0 10px 10px;
+    }
+
+    footer {
+      text-align: center; color: var(--muted); font-size: 12px; padding: 0 16px 14px;
+    }
+    kbd {
+      background: var(--panel); border: 1px solid var(--border); border-bottom-width: 2px;
+      border-radius: 6px; padding: 1px 6px; font-size: 11px; color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo"><svg viewBox="73 70 843 758" fill="#fff"><path d="M99.87,567.60 L96.53,561.84 L94.37,555.53 L93.49,548.92 L93.91,542.27 L95.62,535.82 L98.56,529.84 L102.61,524.54 L107.61,520.14 L330.41,359.85 L336.18,356.51 L342.48,354.35 L349.09,353.47 L355.74,353.89 L362.18,355.60 L368.16,358.54 L373.45,362.58 L377.86,367.58 L410.13,412.40 L413.47,418.16 L415.63,424.47 L416.51,431.08 L416.09,437.73 L414.38,444.18 L411.44,450.16 L407.39,455.46 L402.39,459.86 L179.59,620.15 L173.82,623.49 L167.52,625.65 L160.91,626.53 L154.26,626.11 L147.82,624.40 L141.84,621.46 L136.55,617.42 L132.14,612.42 Z"/><path d="M99.42,570.22 L96.16,576.02 L94.09,582.34 L93.30,588.94 L93.80,595.58 L95.58,601.99 L98.58,607.92 L102.68,613.16 L107.72,617.50 L332.11,775.38 L337.92,778.66 L344.26,780.75 L350.89,781.56 L357.55,781.06 L363.98,779.26 L369.94,776.24 L375.19,772.12 L379.54,767.05 L412.58,719.78 L415.84,713.98 L417.91,707.66 L418.70,701.06 L418.20,694.42 L416.42,688.01 L413.42,682.08 L409.32,676.84 L404.28,672.50 L179.89,514.62 L174.08,511.34 L167.74,509.25 L161.11,508.44 L154.45,508.94 L148.02,510.74 L142.06,513.76 L136.81,517.88 L132.46,522.95 Z"/><path d="M320.06,585.99 L315.89,582.52 L312.70,578.15 L310.67,573.13 L309.93,567.76 L310.53,562.38 L312.42,557.30 L315.50,552.84 L319.57,549.27 L413.64,485.35 L418.96,482.70 L424.79,481.58 L430.72,482.06 L436.30,484.10 L441.12,487.57 L444.85,492.20 L447.20,497.66 L448.00,503.55 L448.00,627.77 L447.22,633.58 L444.92,638.99 L441.28,643.59 L436.55,647.07 L431.07,649.17 L425.23,649.75 L419.45,648.77 L414.13,646.29 Z"/><path d="M467.00,90.00 L590.00,90.00 L590.00,808.00 L467.00,808.00 Z"/><path d="M714.79,277.88 L714.30,277.26 L713.94,276.56 L713.73,275.81 L713.66,275.03 L713.75,274.25 L713.99,273.50 L714.38,272.81 L714.88,272.21 L797.12,192.79 L797.73,192.30 L798.43,191.94 L799.19,191.73 L799.97,191.66 L800.75,191.76 L801.50,192.00 L802.18,192.38 L802.78,192.89 L895.28,289.17 L895.76,289.78 L896.12,290.47 L896.33,291.21 L896.40,291.98 L896.32,292.75 L896.09,293.49 L895.72,294.17 L895.23,294.77 L814.87,375.13 L814.26,375.63 L813.56,376.00 L812.80,376.23 L812.01,376.30 L811.23,376.22 L810.47,375.98 L809.78,375.60 L809.17,375.09 Z"/><path d="M694.34,98.67 L696.00,97.39 L697.93,96.59 L700.00,96.32 L702.07,96.59 L704.00,97.39 L705.66,98.67 L723.33,116.34 L724.61,118.00 L725.41,119.93 L725.68,122.00 L725.41,124.07 L724.61,126.00 L723.33,127.66 L705.66,145.33 L704.00,146.61 L702.07,147.41 L700.00,147.68 L697.93,147.41 L696.00,146.61 L694.34,145.33 L676.67,127.66 L675.39,126.00 L674.59,124.07 L674.32,122.00 L674.59,119.93 L675.39,118.00 L676.67,116.34 Z"/><path d="M647.93,138.06 L650.00,136.47 L652.41,135.47 L655.00,135.13 L657.59,135.47 L660.00,136.47 L662.07,138.06 L688.94,164.93 L690.53,167.00 L691.53,169.41 L691.87,172.00 L691.53,174.59 L690.53,177.00 L688.94,179.07 L662.07,205.94 L660.00,207.53 L657.59,208.53 L655.00,208.87 L652.41,208.53 L650.00,207.53 L647.93,205.94 L621.06,179.07 L619.47,177.00 L618.47,174.59 L618.13,172.00 L618.47,169.41 L619.47,167.00 L621.06,164.93 Z M655.00,149.60 L662.20,150.80 L667.00,155.60 L669.40,164.00 L669.40,174.80 L675.40,182.00 L675.40,184.40 L634.60,184.40 L634.60,182.00 L640.60,174.80 L640.60,164.00 L643.00,155.60 L647.80,150.80 Z M660.04,190.40 L659.36,192.92 L657.52,194.76 L655.00,195.44 L652.48,194.76 L650.64,192.92 L649.96,190.40 L650.64,187.88 L652.48,186.04 L655.00,185.36 L657.52,186.04 L659.36,187.88 Z" fill-rule="evenodd"/><path d="M730.93,144.06 L733.00,142.47 L735.41,141.47 L738.00,141.13 L740.59,141.47 L743.00,142.47 L745.07,144.06 L771.94,170.93 L773.53,173.00 L774.53,175.41 L774.87,178.00 L774.53,180.59 L773.53,183.00 L771.94,185.07 L745.07,211.94 L743.00,213.53 L740.59,214.53 L738.00,214.87 L735.41,214.53 L733.00,213.53 L730.93,211.94 L704.06,185.07 L702.47,183.00 L701.47,180.59 L701.13,178.00 L701.47,175.41 L702.47,173.00 L704.06,170.93 Z M738.00,159.80 L756.00,176.60 L756.00,195.80 L720.00,195.80 L720.00,176.60 Z M738.00,166.69 L750.96,178.79 L750.96,190.76 L725.04,190.76 L725.04,178.79 Z" fill-rule="evenodd"/><path d="M685.34,198.67 L687.00,197.39 L688.93,196.59 L691.00,196.32 L693.07,196.59 L695.00,197.39 L696.66,198.67 L714.33,216.34 L715.61,218.00 L716.41,219.93 L716.68,222.00 L716.41,224.07 L715.61,226.00 L714.33,227.66 L696.66,245.33 L695.00,246.61 L693.07,247.41 L691.00,247.68 L688.93,247.41 L687.00,246.61 L685.34,245.33 L667.67,227.66 L666.39,226.00 L665.59,224.07 L665.32,222.00 L665.59,219.93 L666.39,218.00 L667.67,216.34 Z"/></svg></div>
+      <div>MyStreaming<small>Preview tampilan perangkat</small></div>
+    </div>
+    <div class="spacer"></div>
+
+    <div class="segmented" role="tablist" aria-label="Pilih perangkat">
+      <button data-view="phone" title="Tombol 1">
+        <svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h10V5H7zm5 14.2a1 1 0 1 0 0 .01z"/></svg>HP
+      </button>
+      <button data-view="tablet" title="Tombol 2">
+        <svg viewBox="0 0 24 24"><path d="M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 3v13h14V5H5z"/></svg>Tablet
+      </button>
+      <button data-view="laptop" title="Tombol 3">
+        <svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10h2v2a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-2h2V5zm2 0v10h12V5H6z"/></svg>Laptop
+      </button>
+      <button data-view="all" title="Tombol 4">
+        <svg viewBox="0 0 24 24"><path d="M3 4h8v7H3V4zm10 0h8v7h-8V4zM3 13h8v7H3v-7zm10 0h8v7h-8v-7z"/></svg>Semua
+      </button>
+    </div>
+
+    <button class="ghost" id="rotate" title="Putar layar (R)">
+      <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>Putar
+    </button>
+    <button class="ghost" id="reload" title="Muat ulang">
+      <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+    </button>
+  </header>
+
+  <main id="stage">
+    <section class="device phone" data-device="phone">
+      <div class="scaler"><div class="frame"><div class="notch"></div><iframe title="Tampilan HP"></iframe></div></div>
+      <div class="label"><b>HP</b> · <span class="dim"></span></div>
+    </section>
+    <section class="device tablet" data-device="tablet">
+      <div class="scaler"><div class="frame"><iframe title="Tampilan tablet"></iframe></div></div>
+      <div class="label"><b>Tablet</b> · <span class="dim"></span></div>
+    </section>
+    <section class="device laptop" data-device="laptop">
+      <div class="scaler"><div class="frame"><iframe title="Tampilan laptop"></iframe><div class="base"></div></div></div>
+      <div class="label" style="margin-top:26px"><b>Laptop</b> · <span class="dim"></span></div>
+    </section>
+  </main>
+  <footer>Pintasan: <kbd>1</kbd> HP · <kbd>2</kbd> Tablet · <kbd>3</kbd> Laptop · <kbd>4</kbd> Semua · <kbd>R</kbd> Putar</footer>
+
+  <script>
+    // Ukuran layar (piksel logis) tiap perangkat.
+    const SIZES = {
+      phone:  { w: 390,  h: 844,  pad: [14, 14, 14, 14] },
+      tablet: { w: 820,  h: 1180, pad: [22, 22, 22, 22] },
+      laptop: { w: 1440, h: 900,  pad: [18, 18, 26, 18] },
+    };
+    const APP_URL = 'index.html';
+
+    let view = 'phone';
+    let landscape = false;
+
+    const stage = document.getElementById('stage');
+    const devices = [...document.querySelectorAll('.device')];
+    const buttons = [...document.querySelectorAll('[data-view]')];
+    const rotateBtn = document.getElementById('rotate');
+
+    function screenSize(name) {
+      const s = SIZES[name];
+      // Laptop selalu mendatar; HP & tablet bisa diputar.
+      return landscape && name !== 'laptop' ? { w: s.h, h: s.w } : { w: s.w, h: s.h };
+    }
+
+    function layout() {
+      const visible = devices.filter(d => d.classList.contains('show'));
+      const gap = 40;
+      const availW = stage.clientWidth - 48 - gap * (visible.length - 1);
+      const availH = stage.clientHeight - 48 - 40; // ruang untuk label
+
+      // Hitung ukuran asli (dengan bingkai) tiap perangkat yang tampil.
+      const natural = visible.map(d => {
+        const name = d.dataset.device;
+        const { w, h } = screenSize(name);
+        const p = SIZES[name].pad;
+        return { d, name, w, h, fw: w + p[1] + p[3], fh: h + p[0] + p[2] };
+      });
+
+      // Satu skala bersama supaya perbandingan ukuran antar perangkat tetap realistis.
+      const totalW = natural.reduce((a, n) => a + n.fw, 0);
+      const maxH = Math.max(...natural.map(n => n.fh));
+      const scale = Math.min(1, availW / totalW, availH / maxH);
+
+      for (const n of natural) {
+        const iframe = n.d.querySelector('iframe');
+        iframe.style.width = n.w + 'px';
+        iframe.style.height = n.h + 'px';
+        n.d.querySelector('.frame').style.transform = `scale(${scale})`;
+        const scaler = n.d.querySelector('.scaler');
+        scaler.style.width = n.fw * scale + 'px';
+        scaler.style.height = n.fh * scale + 'px';
+        n.d.querySelector('.dim').textContent =
+          `${n.w} × ${n.h}` + (scale < 1 ? ` (skala ${Math.round(scale * 100)}%)` : '');
+      }
+    }
+
+    function show(next) {
+      view = next;
+      buttons.forEach(b => b.classList.toggle('active', b.dataset.view === view));
+      devices.forEach(d => {
+        const on = view === 'all' || d.dataset.device === view;
+        d.classList.toggle('show', on);
+        const iframe = d.querySelector('iframe');
+        if (on && !iframe.getAttribute('src')) iframe.src = APP_URL;
+      });
+      rotateBtn.disabled = view === 'laptop';
+      try { localStorage.setItem('mystreaming-preview', view); } catch (_) {}
+      requestAnimationFrame(layout);
+    }
+
+    buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.view)));
+    rotateBtn.addEventListener('click', () => { landscape = !landscape; layout(); });
+    document.getElementById('reload').addEventListener('click', () => {
+      devices.filter(d => d.classList.contains('show'))
+        .forEach(d => { d.querySelector('iframe').src = APP_URL; });
+    });
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT') return;
+      const map = { '1': 'phone', '2': 'tablet', '3': 'laptop', '4': 'all' };
+      if (map[e.key]) show(map[e.key]);
+      if (e.key.toLowerCase() === 'r' && view !== 'laptop') { landscape = !landscape; layout(); }
+    });
+    window.addEventListener('resize', layout);
+
+    let saved = null;
+    try { saved = localStorage.getItem('mystreaming-preview'); } catch (_) {}
+    show(SIZES[saved] || saved === 'all' ? saved : 'phone');
+  </script>
+</body>
+</html>
