@@ -200,7 +200,15 @@ class NotificationTile extends StatelessWidget {
   final AppNotification notification;
   final VoidCallback? onTap;
 
-  const NotificationTile({super.key, required this.notification, this.onTap});
+  /// Tombol hapus (hanya diberikan untuk notifikasi yang sudah dibaca).
+  final VoidCallback? onDelete;
+
+  const NotificationTile({
+    super.key,
+    required this.notification,
+    this.onTap,
+    this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -269,6 +277,16 @@ class NotificationTile extends StatelessWidget {
                   decoration: const BoxDecoration(
                     gradient: AppColors.primaryGradient,
                     shape: BoxShape.circle,
+                  ),
+                ),
+              if (onDelete != null)
+                IconButton(
+                  tooltip: 'Hapus notifikasi',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onDelete,
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: theme.colorScheme.outline,
                   ),
                 ),
             ],

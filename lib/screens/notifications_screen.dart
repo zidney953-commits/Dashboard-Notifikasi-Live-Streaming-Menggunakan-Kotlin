@@ -17,7 +17,35 @@ class NotificationsScreen extends GetView<NotificationController> {
       ..showSnackBar(SnackBar(content: Text(text)));
   }
 
+  /// Pop up konfirmasi sebelum menghapus (hanya notifikasi yang sudah dibaca).
   Future<bool> _confirmDelete(BuildContext context, AppNotification n) async {
+    if (!n.isRead) {
+      _snack(context, 'Baca notifikasi terlebih dahulu sebelum menghapus.');
+      return false;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.delete_outline_rounded, color: AppColors.live),
+        title: const Text('Hapus notifikasi?'),
+        content: Text(
+          'Notifikasi "${n.title}" akan dihapus permanen dan tidak bisa '
+          'dikembalikan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.live),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !context.mounted) return false;
     final error = await controller.remove(n);
     if (context.mounted) _snack(context, error ?? 'Notifikasi dihapus.');
     return error == null;
@@ -93,7 +121,8 @@ class NotificationsScreen extends GetView<NotificationController> {
                   icon: Icons.notifications_off_outlined,
                   title: 'Belum ada notifikasi',
                   message:
-                      'Notifikasi muncul saat jadwal dibuat atau live dimulai.',
+                      'Notifikasi muncul saat jadwal dibuat, waktunya live tiba, '
+                      'atau live dimulai.',
                 );
               }
               return RefreshIndicator(
@@ -106,7 +135,10 @@ class NotificationsScreen extends GetView<NotificationController> {
                     final item = items[index];
                     return Dismissible(
                       key: ValueKey(item.id),
-                      direction: DismissDirection.endToStart,
+                      // Geser untuk hapus hanya setelah notifikasi dibaca.
+                      direction: item.isRead
+                          ? DismissDirection.endToStart
+                          : DismissDirection.none,
                       confirmDismiss: (_) => _confirmDelete(context, item),
                       background: Container(
                         alignment: Alignment.centerRight,
@@ -137,6 +169,9 @@ class NotificationsScreen extends GetView<NotificationController> {
                         clipBehavior: Clip.antiAlias,
                         child: NotificationTile(
                           notification: item,
+                          onDelete: item.isRead
+                              ? () => _confirmDelete(context, item)
+                              : null,
                           onTap: () async {
                             final error = await controller.markRead(item);
                             if (error != null && context.mounted) {

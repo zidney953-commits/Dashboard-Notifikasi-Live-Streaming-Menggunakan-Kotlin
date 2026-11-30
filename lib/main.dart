@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'config.dart';
+import 'controllers/tiktok_live_controller.dart';
+import 'controllers/alarm_controller.dart';
 import 'controllers/app_controllers.dart';
 import 'controllers/live_controller.dart';
 import 'controllers/notification_controller.dart';
@@ -13,6 +15,7 @@ import 'screens/live_detail_screen.dart';
 import 'screens/notifications_screen.dart';
 import 'screens/sessions_screen.dart';
 import 'screens/settings_screen.dart';
+import 'services/system_alarm_service.dart';
 import 'services/supabase_api.dart';
 import 'services/tiktok_service.dart';
 import 'theme/app_theme.dart';
@@ -21,13 +24,15 @@ import 'widgets/logo_mark.dart';
 import 'widgets/status_badge.dart';
 
 const String appName = 'MyStreaming';
-const String appVersion = '1.0.0';
 
 /// Indeks tab.
 const int _tabDashboard = 0;
 const int _tabNotifications = 2;
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Alarm pengingat jadwal di sistem Android (bunyi walau di luar aplikasi).
+  await SystemAlarmService.instance.init();
   // Tanpa kunci orientasi: tampilan menyesuaikan HP, tablet, dan laptop.
   runApp(const MyStreamingApp());
 }
@@ -50,19 +55,22 @@ class AppBinding extends Bindings {
     Get.put<SupabaseApi>(supabase, permanent: true);
     Get.put(NavController(), permanent: true);
     Get.put(ThemeController(), permanent: true);
+    Get.put(SettingsController(), permanent: true);
     Get.put(LiveController(api: supabase, autoStart: live), permanent: true);
     Get.put(SessionController(api: supabase, autoLoad: live), permanent: true);
     Get.put(
       NotificationController(api: supabase, autoStart: live),
       permanent: true,
     );
+    Get.put(AlarmController(), permanent: true);
     Get.put(
       TikTokController(
-        service: tiktok ?? TikTokService(backendUrl),
+        service: tiktok ?? TikTokService(tiktokFunctionUrl),
         autoLoad: live,
       ),
       permanent: true,
     );
+    Get.put(TikTokLiveController(autoLoad: live), permanent: true);
   }
 }
 

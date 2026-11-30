@@ -2,10 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dashboard_live_streaming_flutter/controllers/tiktok_controller.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
+import 'package:dashboard_live_streaming_flutter/controllers/alarm_controller.dart';
 import 'package:dashboard_live_streaming_flutter/controllers/live_controller.dart';
 import 'package:dashboard_live_streaming_flutter/controllers/notification_controller.dart';
 import 'package:dashboard_live_streaming_flutter/controllers/session_controller.dart';
@@ -51,16 +54,21 @@ class FakeSupabase {
     return row;
   }
 
-  void addNotification(String title, {bool read = false}) =>
-      notifications.insert(0, {
-        'id': 'n-${_id++}',
-        'title': title,
-        'message': 'Pesan $title',
-        'type': 'live',
-        'is_read': read,
-        'session_id': null,
-        'created_at': _now(),
-      });
+  void addNotification(
+    String title, {
+    bool read = false,
+    String type = 'live',
+    bool sound = false,
+  }) => notifications.insert(0, {
+    'id': 'n-${_id++}',
+    'title': title,
+    'message': 'Pesan $title',
+    'type': type,
+    'play_sound': sound,
+    'is_read': read,
+    'session_id': null,
+    'created_at': _now(),
+  });
 
   http.Response _json(Object body, [int code = 200]) =>
       http.Response(jsonEncode(body), code);
@@ -69,6 +77,8 @@ class FakeSupabase {
     if (failing) return _json({'message': 'down'}, 500);
     final path = req.url.path;
     final idFilter = req.url.queryParameters['id']?.replaceFirst('eq.', '');
+
+    if (path.endsWith('/rpc/send_due_reminders')) return _json(0);
 
     if (path.endsWith('/rpc/live_status')) {
       final live = sessions.where((s) => s['status'] == 'live');
@@ -130,10 +140,21 @@ class FakeSupabase {
   );
 }
 
-TikTokService fakeTikTok() => TikTokService(
-  'http://backend.test',
+TikTokService fakeTikTok({bool connected = true}) => TikTokService(
+  'https://fake.supabase.co/functions/v1/tiktok',
+  deviceId: 'test_device_1234567890',
   client: MockClient(
-    (_) async => http.Response(jsonEncode({'connected': false}), 200),
+    (_) async => http.Response(
+      jsonEncode(
+        connected
+            ? {
+                'connected': true,
+                'user': {'displayName': 'tester', 'openId': 'x'},
+              }
+            : {'connected': false},
+      ),
+      200,
+    ),
   ),
 );
 
@@ -142,8 +163,10 @@ Future<FakeSupabase> pumpApp(
   WidgetTester tester, {
   FakeSupabase? fake,
   Size? size,
+  bool tiktokConnected = true,
 }) async {
   fake ??= FakeSupabase();
+  SharedPreferences.setMockInitialValues({});
   if (size != null) {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -152,9 +175,14 @@ Future<FakeSupabase> pumpApp(
   addTearDown(Get.reset);
   await tester.pumpWidget(
     MyStreamingApp(
-      binding: AppBinding(api: fake.api, tiktok: fakeTikTok(), live: false),
+      binding: AppBinding(
+        api: fake.api,
+        tiktok: fakeTikTok(connected: tiktokConnected),
+        live: false,
+      ),
     ),
   );
+  await Get.find<TikTokController>().checkStatus();
   await Get.find<LiveController>().refreshStatus();
   await Get.find<SessionController>().fetch();
   await Get.find<NotificationController>().fetch();
@@ -168,6 +196,21 @@ Future<void> openTab(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets('Live terkunci sampai TikTok terhubung', (tester) async {
+    final fake = FakeSupabase();
+    await pumpApp(tester, fake: fake, tiktokConnected: false);
+    expect(find.text('Mulai Live'), findsNothing);
+    expect(find.text('Hubungkan TikTok dulu'), findsOneWidget);
+    final error = await Get.find<LiveController>().startLive(
+      const LiveSession(title: 'Coba live'),
+    );
+    expect(error, contains('Hubungkan akun TikTok'));
+    expect(fake.sessions, isEmpty);
+    await tester.tap(find.text('Hubungkan TikTok dulu'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Hubungkan TikTok'), findsOneWidget);
+  });
+
   // ---------------------------------------------------------------------------
   // Model & JSON
   // ---------------------------------------------------------------------------
@@ -270,12 +313,15 @@ void main() {
   });
 
   testWidgets('CREATE: validasi form lalu jadwal tersimpan', (tester) async {
-    final fake = await pumpApp(tester);
+    // Layar HP tinggi agar seluruh form terlihat.
+    final fake = await pumpApp(tester, size: const Size(420, 1400));
     await openTab(tester, 'Jadwal');
     await tester.tap(find.text('Tambah jadwal'));
     await tester.pumpAndSettle();
 
     // Kosong → pesan validasi.
+    await tester.ensureVisible(find.text('Simpan jadwal'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan jadwal'));
     await tester.pump();
     expect(find.text('Judul live wajib diisi.'), findsOneWidget);
@@ -283,28 +329,43 @@ void main() {
 
     // Terlalu pendek.
     await tester.enterText(find.byKey(const ValueKey('field-title')), 'ab');
+    await tester.ensureVisible(find.text('Simpan jadwal'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan jadwal'));
     await tester.pump();
     expect(find.text('Judul minimal 3 karakter.'), findsOneWidget);
     expect(fake.sessions, isEmpty);
 
-    // Mulai langsung (tanpa jadwal) dengan judul valid → CREATE ke API.
+    // Mulai Live → buka TikTok → konfirmasi "sudah live" → CREATE ke API.
     await tester.pageBack();
     await tester.pumpAndSettle();
     await openTab(tester, 'Dashboard');
     await tester.tap(find.text('Mulai Live'));
     await tester.pumpAndSettle();
+    expect(find.text('Judul live di TikTok'), findsOneWidget);
+    expect(find.text('Deskripsi (opsional)'), findsNothing);
     await tester.enterText(
       find.byKey(const ValueKey('field-title')),
       'Live Baru dari Form',
     );
-    await tester.tap(find.text('Mulai sekarang'));
+    await tester.ensureVisible(find.text('Buka TikTok & mulai live'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Buka TikTok & mulai live'));
+    // Di pengujian aplikasi TikTok tidak ada → tunggu batas waktu membuka.
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+    // Belum ada live sebelum dikonfirmasi.
+    expect(fake.sessions, isEmpty);
+    expect(find.text('MENUNGGU LIVE DI TIKTOK'), findsOneWidget);
+
+    await tester.tap(find.text('Sudah live di TikTok'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     expect(fake.sessions.single['title'], 'Live Baru dari Form');
     expect(fake.sessions.single['status'], 'live');
-    expect(find.text('Live Baru dari Form'), findsOneWidget);
+    expect(find.text('Live Baru dari Form'), findsWidgets);
   });
 
   testWidgets('UPDATE: edit judul jadwal', (tester) async {
@@ -317,6 +378,8 @@ void main() {
       find.byKey(const ValueKey('field-title')),
       'Judul Baru',
     );
+    await tester.ensureVisible(find.text('Simpan perubahan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan perubahan'));
     await tester.pumpAndSettle();
     expect(fake.sessions.single['title'], 'Judul Baru');
@@ -364,6 +427,76 @@ void main() {
     await tester.pump();
     expect(find.text('Semua sudah dibaca'), findsOneWidget);
     expect(fake.notifications.every((n) => n['is_read'] == true), isTrue);
+  });
+
+  testWidgets('Hapus notifikasi hanya setelah dibaca + pop up konfirmasi', (
+    tester,
+  ) async {
+    final fake = FakeSupabase()
+      ..addNotification('Belum dibaca')
+      ..addNotification('Sudah dibaca', read: true);
+    await pumpApp(tester, fake: fake);
+    await openTab(tester, 'Notifikasi');
+
+    // Hanya notifikasi yang sudah dibaca yang punya tombol hapus.
+    expect(find.byTooltip('Hapus notifikasi'), findsOneWidget);
+
+    // Batal → tidak terhapus.
+    await tester.tap(find.byTooltip('Hapus notifikasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus notifikasi?'), findsOneWidget);
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(fake.notifications.length, 2);
+
+    // Konfirmasi → terhapus.
+    await tester.tap(find.byTooltip('Hapus notifikasi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Hapus'));
+    await tester.pumpAndSettle();
+    expect(fake.notifications.single['title'], 'Belum dibaca');
+
+    // Setelah dibaca, notifikasi itu bisa dihapus.
+    await tester.tap(find.text('Belum dibaca'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Hapus notifikasi'), findsOneWidget);
+  });
+
+  testWidgets('Pengingat jadwal memunculkan pop up alarm', (tester) async {
+    final fake = FakeSupabase()
+      ..addNotification('Waktunya live!', type: 'reminder', sound: true);
+    await pumpApp(tester, fake: fake);
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(AlarmDialog), findsOneWidget);
+    await tester.tap(find.text('Matikan'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(AlarmDialog), findsNothing);
+    expect(fake.notifications.single['is_read'], isTrue);
+  });
+
+  testWidgets('Form jadwal: notifikasi & suara bisa dimatikan', (tester) async {
+    final fake = FakeSupabase();
+    await pumpApp(tester, fake: fake);
+    await openTab(tester, 'Jadwal');
+    await tester.tap(find.text('Tambah jadwal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notifikasi live'), findsOneWidget);
+    expect(find.text('Suara notifikasi'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('switch-sound')));
+    await tester.tap(find.byKey(const ValueKey('switch-sound')));
+    await tester.pump();
+    expect(find.text('Mati: pengingat tanpa suara'), findsOneWidget);
+    final s = LiveSession(
+      title: 'x',
+      notifyEnabled: false,
+      soundEnabled: false,
+    ).toJson();
+    expect(s['notify_enabled'], isFalse);
+    expect(s['sound_enabled'], isFalse);
   });
 
   // ---------------------------------------------------------------------------

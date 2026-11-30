@@ -12,6 +12,8 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Dibutuhkan flutter_local_notifications (alarm terjadwal).
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -26,7 +28,11 @@ android {
         // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
         // flag during build.
         versionCode = flutter.versionCode
-        versionName = flutter.versionName
+        // 2.1.1126 (pubspec) ditampilkan sebagai 2.1.11,26 di Android.
+        versionName = flutter.versionName.replace(
+            Regex("""^(\d+)\.(\d+)\.(\d{2})(\d{2})$"""),
+            "$1.$2.$3,$4",
+        )
     }
 
     buildTypes {
@@ -46,4 +52,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/tiktok_live_controller.dart';
 import '../controllers/live_controller.dart';
 import '../controllers/session_controller.dart';
 import '../models/live_session.dart';
@@ -259,10 +260,8 @@ class _SessionCard extends StatelessWidget {
   }
 
   Future<void> _start(BuildContext context) async {
-    final error = await Get.find<SessionController>().startNow(session);
-    if (context.mounted) {
-      _snack(context, error ?? 'Live dimulai: ${session.title}');
-    }
+    final message = await Get.find<TikTokLiveController>().prepare(session);
+    if (context.mounted) _snack(context, message);
   }
 
   Future<void> _end(BuildContext context) async {

@@ -7,6 +7,7 @@ import '../models/live_session.dart';
 import '../models/live_stream.dart';
 import '../services/supabase_api.dart';
 import 'notification_controller.dart';
+import 'tiktok_controller.dart';
 import 'session_controller.dart';
 
 /// State live yang sedang berjalan (GetX).
@@ -128,10 +129,18 @@ class LiveController extends GetxController {
     }
   }
 
+  /// Live hanya boleh dimulai jika akun TikTok sudah terhubung.
+  bool get tiktokConnected =>
+      Get.isRegistered<TikTokController>() &&
+      Get.find<TikTokController>().connected;
+
   /// Memulai live: sesi baru (id kosong) dibuat, sesi terjadwal diubah statusnya.
   /// Mengembalikan pesan error, atau null jika berhasil.
   Future<String?> startLive(LiveSession s) async {
     if (isLive) return 'Masih ada live yang sedang berjalan.';
+    if (!tiktokConnected) {
+      return 'Hubungkan akun TikTok terlebih dahulu di menu Pengaturan.';
+    }
     isBusy.value = true;
     try {
       final live = s.copyWith(status: LiveStatus.live);

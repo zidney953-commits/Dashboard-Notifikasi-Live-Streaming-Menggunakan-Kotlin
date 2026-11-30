@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/tiktok_live_controller.dart';
+import '../models/live_session.dart';
+import '../controllers/tiktok_controller.dart';
+import '../controllers/app_controllers.dart';
 import '../controllers/live_controller.dart';
 import '../controllers/notification_controller.dart';
 import '../theme/app_theme.dart';
@@ -173,6 +177,30 @@ class _OfflineCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final reachable = live.reachable.value || !live.loaded.value;
+    final waiting = Get.isRegistered<TikTokLiveController>()
+        ? Get.find<TikTokLiveController>().pending.value
+        : null;
+    if (waiting != null) {
+      return _WaitingTikTokCard(session: waiting, large: large);
+    }
+    final tiktok = Get.isRegistered<TikTokController>()
+        ? Get.find<TikTokController>()
+        : null;
+    final tiktokOk = tiktok?.user.value != null;
+    final String hint;
+    final Color hintColor;
+    if (!reachable) {
+      hint = 'Server data tidak terhubung. Periksa koneksi internet.';
+      hintColor = AppColors.live;
+    } else if (!tiktokOk) {
+      hint = 'Hubungkan akun TikTok terlebih dahulu agar bisa memulai live.';
+      hintColor = AppColors.warning;
+    } else {
+      hint =
+          'Mulai siaran agar penonton mendapat notifikasi dan data '
+          'tampil realtime.';
+      hintColor = scheme.onSurfaceVariant;
+    }
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -232,15 +260,9 @@ class _OfflineCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            reachable
-                                ? 'Mulai siaran agar penonton mendapat '
-                                      'notifikasi dan data tampil realtime.'
-                                : 'Backend tidak terhubung. Pastikan server '
-                                      'MyStreaming berjalan.',
+                            hint,
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              color: reachable
-                                  ? scheme.onSurfaceVariant
-                                  : AppColors.live,
+                              color: hintColor,
                             ),
                           ),
                         ],
@@ -255,13 +277,20 @@ class _OfflineCard extends StatelessWidget {
                     constraints: BoxConstraints(
                       maxWidth: large ? 260 : double.infinity,
                     ),
-                    child: GradientButton(
-                      onPressed: live.reachable.value
-                          ? () => _openStartForm(context)
-                          : null,
-                      icon: Icons.sensors_rounded,
-                      label: 'Mulai Live',
-                    ),
+                    child: tiktokOk
+                        ? GradientButton(
+                            onPressed: live.reachable.value
+                                ? () => _openStartForm(context)
+                                : null,
+                            icon: Icons.sensors_rounded,
+                            label: 'Mulai Live',
+                          )
+                        : GradientButton(
+                            // Ke tab Pengaturan (index 3) untuk login TikTok.
+                            onPressed: () => Get.find<NavController>().go(3),
+                            icon: Icons.link_rounded,
+                            label: 'Hubungkan TikTok dulu',
+                          ),
                   ),
                 ),
               ],
@@ -293,7 +322,8 @@ class _LiveCard extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Akhiri live?'),
         content: Text(
-          'Siaran "${live.session.value?.title ?? ''}" akan diakhiri untuk semua penonton.',
+          'Siaran "${live.session.value?.title ?? ''}" akan diakhiri di '
+          'MyStreaming. Jangan lupa akhiri juga live di aplikasi TikTok.',
         ),
         actions: [
           TextButton(
@@ -458,33 +488,48 @@ class _SummaryHeader extends StatelessWidget {
 
   Widget _build(BuildContext context) {
     final theme = Theme.of(context);
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Expanded(child: SectionHeader(title: 'Ringkasan')),
+        Row(
+          children: [
+            const Expanded(child: SectionHeader(title: 'Ringkasan')),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: live.isLive
+                          ? AppColors.success
+                          : theme.colorScheme.outline,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    live.isLive ? 'Realtime' : 'Menunggu live',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: live.isLive
-                      ? AppColors.success
-                      : theme.colorScheme.outline,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                live.isLive ? 'Realtime' : 'Menunggu live',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          child: Text(
+            'Data dihitung oleh MyStreaming (penonton = pengguna aplikasi '
+            'ini). TikTok tidak membagikan statistik live ke aplikasi lain.',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.outline,
+            ),
           ),
         ),
       ],
@@ -653,6 +698,106 @@ class _GlassChip extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Kartu saat MENUNGGU live dimulai di TikTok
+// ---------------------------------------------------------------------------
+class _WaitingTikTokCard extends StatelessWidget {
+  final LiveSession session;
+  final bool large;
+
+  const _WaitingTikTokCard({required this.session, required this.large});
+
+  void _snack(BuildContext context, String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final flow = Get.find<TikTokLiveController>();
+    return Card(
+      child: Padding(
+        padding: EdgeInsets.all(large ? 28 : 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.warning.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              child: const Text(
+                'MENUNGGU LIVE DI TIKTOK',
+                style: TextStyle(
+                  color: AppColors.warning,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            SizedBox(height: large ? 24 : 18),
+            Text(
+              session.title,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Mulai live di aplikasi TikTok dengan judul ini. Setelah live '
+              'berjalan, tekan "Sudah live di TikTok".',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Obx(
+              () => GradientButton(
+                onPressed: flow.busy.value
+                    ? null
+                    : () async {
+                        final error = await flow.confirm();
+                        if (context.mounted) {
+                          _snack(
+                            context,
+                            error ?? 'Live berjalan: ${session.title}',
+                          );
+                        }
+                      },
+                icon: Icons.check_circle_rounded,
+                label: 'Sudah live di TikTok',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await flow.openTikTok();
+                      if (!ok && context.mounted) {
+                        _snack(context, 'Aplikasi TikTok tidak bisa dibuka.');
+                      }
+                    },
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('Buka TikTok'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                TextButton(onPressed: flow.cancel, child: const Text('Batal')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

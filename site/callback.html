@@ -35,56 +35,66 @@
 
   <script>
     // TikTok mengarahkan ke halaman ini (Redirect URI) dengan ?code=...&state=...
-    // Halaman ini meneruskan parameter tersebut ke backend MyStreaming.
-    // Alamat backend dibawa di dalam `state` (bagian setelah titik, base64url),
-    // sehingga bisa dari laptop (localhost) maupun HP (IP laptop di Wi-Fi yang sama).
-    const DEFAULT_BACKEND = 'http://localhost:3000';
+    // Halaman ini meneruskannya ke server login MyStreaming (Supabase Edge
+    // Function). Alamat server ada di dalam `state` (setelah titik, base64url)
+    // dan hanya diterima jika ada di daftar yang diizinkan.
+    const SUPABASE_FN = 'https://rhtcctdwyjqamuhvsezb.supabase.co/functions/v1/tiktok';
 
     function isPrivate(urlText) {
       try {
         const u = new URL(urlText);
-        if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+        if (u.protocol !== 'http:') return false;
         const h = u.hostname;
         if (h === 'localhost' || h === '127.0.0.1' || h === '10.0.2.2') return true;
-        if (/^10\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h)) return true;
-        const m = h.match(/^172\.(\d+)\.\d+\.\d+$/);
-        return !!(m && +m[1] >= 16 && +m[1] <= 31);
+        return /^10\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h);
       } catch (e) { return false; }
     }
 
-    function backendFromState(state) {
+    // Mengembalikan alamat callback server tujuan.
+    function callbackFromState(state) {
       try {
         const part = (state || '').split('.')[1];
-        if (!part) return DEFAULT_BACKEND;
-        const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
-        const decoded = atob(b64 + '==='.slice((b64.length + 3) % 4));
-        return isPrivate(decoded) ? new URL(decoded).origin : DEFAULT_BACKEND;
-      } catch (e) { return DEFAULT_BACKEND; }
+        if (part) {
+          const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
+          const decoded = atob(b64 + '==='.slice((b64.length + 3) % 4));
+          if (decoded === SUPABASE_FN) return SUPABASE_FN + '/callback';
+          // Kompatibel dengan backend lama di laptop.
+          if (isPrivate(decoded)) return new URL(decoded).origin + '/api/tiktok/callback';
+        }
+      } catch (e) { /* pakai default */ }
+      return SUPABASE_FN + '/callback';
     }
 
     const params = new URLSearchParams(location.search);
-    const BACKEND_CALLBACK = backendFromState(params.get('state')) + '/api/tiktok/callback';
     const title = document.getElementById('title');
     const msg = document.getElementById('msg');
     const spin = document.getElementById('spin');
     const manual = document.getElementById('manual');
 
-    if (!params.has('code') && !params.has('error')) {
+    if (params.has('tiktok')) {
+      // Hasil akhir dari server.
+      const ok = params.get('tiktok') === 'ok';
+      title.textContent = ok ? 'Akun TikTok terhubung ✅' : 'Gagal menghubungkan';
+      msg.textContent = (params.get('msg') || '') +
+        (ok ? ' Silakan kembali ke aplikasi MyStreaming.' : ' Silakan ulangi dari aplikasi.');
+      spin.hidden = true;
+      history.replaceState(null, '', location.pathname);
+    } else if (!params.has('code') && !params.has('error')) {
       title.textContent = 'Halaman callback MyStreaming';
       msg.textContent = 'Halaman ini dipakai otomatis saat login dengan TikTok. Tidak ada yang perlu dilakukan di sini.';
       spin.hidden = true;
     } else {
-      const target = BACKEND_CALLBACK + '?' + params.toString();
+      const target = callbackFromState(params.get('state')) + '?' + params.toString();
       manual.href = target;
       // Bersihkan kode dari riwayat browser sebelum pindah halaman.
       history.replaceState(null, '', location.pathname);
       location.replace(target);
       setTimeout(() => {
         title.textContent = 'Belum berpindah?';
-        msg.textContent = 'Pastikan backend MyStreaming sedang berjalan di laptop ini, lalu klik tombol di bawah.';
+        msg.textContent = 'Periksa koneksi internet, lalu klik tombol di bawah.';
         spin.hidden = true;
         manual.hidden = false;
-      }, 3000);
+      }, 5000);
     }
   </script>
 </body>

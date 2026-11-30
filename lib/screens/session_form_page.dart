@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../controllers/tiktok_live_controller.dart';
 import '../controllers/live_controller.dart';
 import '../controllers/session_controller.dart';
 import '../models/live_session.dart';
@@ -31,6 +32,8 @@ class _SessionFormPageState extends State<SessionFormPage> {
   late final TextEditingController _scheduleText;
   late String _category;
   DateTime? _scheduledAt;
+  bool _notify = true;
+  bool _sound = true;
   bool _saving = false;
 
   bool get _isEdit => widget.session != null;
@@ -50,6 +53,8 @@ class _SessionFormPageState extends State<SessionFormPage> {
     _desc = TextEditingController(text: s?.description ?? '');
     _category = liveCategories.contains(s?.category) ? s!.category : 'Umum';
     _scheduledAt = s?.scheduledAt;
+    _notify = s?.notifyEnabled ?? true;
+    _sound = s?.soundEnabled ?? true;
     _scheduleText = TextEditingController(
       text: _scheduledAt == null ? '' : formatDateTime(_scheduledAt!),
     );
@@ -133,17 +138,21 @@ class _SessionFormPageState extends State<SessionFormPage> {
       description: _desc.text.trim(),
       category: _category,
       scheduledAt: _showSchedule ? _scheduledAt : null,
+      notifyEnabled: _notify,
+      soundEnabled: _sound,
     );
 
     setState(() => _saving = true);
     final String? error;
     final String success;
     if (widget.startNow) {
-      error = await Get.find<LiveController>().startLive(data);
-      if (Get.isRegistered<SessionController>()) {
-        await Get.find<SessionController>().fetch();
-      }
-      success = 'Live dimulai: ${data.title}';
+      // Live dimulai di TikTok; MyStreaming menunggu konfirmasi.
+      error = Get.find<LiveController>().isLive
+          ? 'Masih ada live yang sedang berjalan.'
+          : null;
+      success = error == null
+          ? await Get.find<TikTokLiveController>().prepare(data)
+          : '';
     } else {
       error = await Get.find<SessionController>().save(data);
       success = _isEdit ? 'Perubahan disimpan.' : 'Jadwal live ditambahkan.';
@@ -166,8 +175,8 @@ class _SessionFormPageState extends State<SessionFormPage> {
     final String title;
     final String button;
     if (widget.startNow) {
-      title = 'Mulai Live';
-      button = 'Mulai sekarang';
+      title = 'Mulai Live di TikTok';
+      button = 'Buka TikTok & mulai live';
     } else if (_isEdit) {
       title = 'Edit Jadwal';
       button = 'Simpan perubahan';
@@ -221,7 +230,8 @@ class _SessionFormPageState extends State<SessionFormPage> {
                               Expanded(
                                 child: Text(
                                   widget.startNow
-                                      ? 'Isi informasi siaran yang akan dimulai.'
+                                      ? 'Live dilakukan di aplikasi TikTok. '
+                                            'Isi judul yang sama seperti di TikTok.'
                                       : 'Lengkapi informasi jadwal live.',
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
@@ -237,39 +247,47 @@ class _SessionFormPageState extends State<SessionFormPage> {
                             maxLength: 100,
                             textInputAction: TextInputAction.next,
                             decoration: deco(
-                              'Judul live',
+                              widget.startNow
+                                  ? 'Judul live di TikTok'
+                                  : 'Judul live',
                               Icons.title_rounded,
-                              hint: 'mis. Kajian Teknologi Informasi',
+                              hint: widget.startNow
+                                  ? 'Samakan dengan judul live di TikTok'
+                                  : 'mis. Kajian Teknologi Informasi',
                             ),
                             validator: _validateTitle,
                           ),
-                          const SizedBox(height: 8),
-                          DropdownButtonFormField<String>(
-                            initialValue: _category,
-                            decoration: deco(
-                              'Kategori',
-                              Icons.category_rounded,
+                          if (widget.startNow)
+                            const _TikTokInfo()
+                          else ...[
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String>(
+                              initialValue: _category,
+                              decoration: deco(
+                                'Kategori',
+                                Icons.category_rounded,
+                              ),
+                              items: [
+                                for (final c in liveCategories)
+                                  DropdownMenuItem(value: c, child: Text(c)),
+                              ],
+                              onChanged: (v) =>
+                                  setState(() => _category = v ?? 'Umum'),
                             ),
-                            items: [
-                              for (final c in liveCategories)
-                                DropdownMenuItem(value: c, child: Text(c)),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _category = v ?? 'Umum'),
-                          ),
-                          const SizedBox(height: 16),
-                          TextFormField(
-                            key: const ValueKey('field-desc'),
-                            controller: _desc,
-                            maxLength: 500,
-                            minLines: 3,
-                            maxLines: 5,
-                            decoration: deco(
-                              'Deskripsi (opsional)',
-                              Icons.notes_rounded,
+                            const SizedBox(height: 16),
+                            TextFormField(
+                              key: const ValueKey('field-desc'),
+                              controller: _desc,
+                              maxLength: 500,
+                              minLines: 3,
+                              maxLines: 5,
+                              decoration: deco(
+                                'Deskripsi (opsional)',
+                                Icons.notes_rounded,
+                              ),
+                              validator: _validateDesc,
                             ),
-                            validator: _validateDesc,
-                          ),
+                          ],
                           if (_showSchedule) ...[
                             const SizedBox(height: 8),
                             TextFormField(
@@ -283,6 +301,13 @@ class _SessionFormPageState extends State<SessionFormPage> {
                                 hint: 'Pilih tanggal & jam',
                               ),
                               validator: _validateSchedule,
+                            ),
+                            const SizedBox(height: 4),
+                            _ReminderSwitches(
+                              notify: _notify,
+                              sound: _sound,
+                              onNotify: (v) => setState(() => _notify = v),
+                              onSound: (v) => setState(() => _sound = v),
                             ),
                           ],
                           const SizedBox(height: 24),
@@ -302,6 +327,94 @@ class _SessionFormPageState extends State<SessionFormPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Pengaturan pengingat untuk satu jadwal: notifikasi & suara alarm.
+class _ReminderSwitches extends StatelessWidget {
+  final bool notify;
+  final bool sound;
+  final ValueChanged<bool> onNotify;
+  final ValueChanged<bool> onSound;
+
+  const _ReminderSwitches({
+    required this.notify,
+    required this.sound,
+    required this.onNotify,
+    required this.onSound,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        children: [
+          SwitchListTile(
+            key: const ValueKey('switch-notify'),
+            value: notify,
+            onChanged: onNotify,
+            secondary: const Icon(Icons.notifications_active_rounded),
+            title: const Text('Notifikasi live'),
+            subtitle: Text(
+              notify
+                  ? 'Hidup: pengingat masuk ke Notifikasi saat jadwal tiba'
+                  : 'Mati: tidak ada pengingat',
+            ),
+          ),
+          const Divider(height: 1),
+          SwitchListTile(
+            key: const ValueKey('switch-sound'),
+            value: notify && sound,
+            onChanged: notify ? onSound : null,
+            secondary: const Icon(Icons.volume_up_rounded),
+            title: const Text('Suara notifikasi'),
+            subtitle: Text(
+              notify && sound
+                  ? 'Hidup: alarm berbunyi saat jadwal tiba'
+                  : 'Mati: pengingat tanpa suara',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Keterangan: data selain judul mengikuti TikTok.
+class _TikTokInfo extends StatelessWidget {
+  const _TikTokInfo();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline_rounded, color: theme.colorScheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Deskripsi, kategori, dan pengaturan lain diatur langsung di '
+              'TikTok. Setelah live di TikTok berjalan, kembali ke MyStreaming '
+              'lalu tekan "Ya, sudah live".',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        ],
       ),
     );
   }

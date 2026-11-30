@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-enum NotificationType { live, schedule, info }
+enum NotificationType { live, schedule, info, reminder }
 
 /// Gaya ikon tiap jenis notifikasi (semua dalam keluarga biru & ungu).
 extension NotificationTypeStyle on NotificationType {
@@ -10,18 +10,21 @@ extension NotificationTypeStyle on NotificationType {
     NotificationType.live => Icons.sensors_rounded,
     NotificationType.schedule => Icons.event_rounded,
     NotificationType.info => Icons.campaign_rounded,
+    NotificationType.reminder => Icons.alarm_rounded,
   };
 
   Color get color => switch (this) {
     NotificationType.live => AppColors.purple,
     NotificationType.schedule => AppColors.blue,
     NotificationType.info => AppColors.indigo,
+    NotificationType.reminder => AppColors.purple,
   };
 
   Color get secondColor => switch (this) {
     NotificationType.live => AppColors.purpleLight,
     NotificationType.schedule => AppColors.blueLight,
     NotificationType.info => AppColors.purple,
+    NotificationType.reminder => AppColors.blue,
   };
 
   static NotificationType parse(String? value) => NotificationType.values
@@ -36,6 +39,9 @@ class AppNotification {
   final DateTime createdAt;
   final NotificationType type;
   final String? sessionId;
+
+  /// Pengingat jadwal ini memakai suara alarm (diatur per jadwal).
+  final bool playSound;
   bool isRead;
 
   AppNotification({
@@ -45,6 +51,7 @@ class AppNotification {
     required this.createdAt,
     this.type = NotificationType.info,
     this.sessionId,
+    this.playSound = false,
     this.isRead = false,
   });
 
@@ -61,6 +68,7 @@ class AppNotification {
             DateTime.now(),
         type: NotificationTypeStyle.parse(json['type']?.toString()),
         sessionId: json['session_id']?.toString(),
+        playSound: json['play_sound'] == true,
         isRead: json['is_read'] == true,
       );
 
@@ -72,6 +80,7 @@ class AppNotification {
     'type': type.name,
     'session_id': sessionId,
     'is_read': isRead,
+    'play_sound': playSound,
     'created_at': createdAt.toUtc().toIso8601String(),
   };
 }

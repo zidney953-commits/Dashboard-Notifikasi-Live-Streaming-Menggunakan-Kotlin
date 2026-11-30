@@ -1,11 +1,13 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/tiktok_service.dart';
 
-/// Koneksi akun TikTok (GetX), lewat backend Node.js + TikTok Login Kit.
+/// Koneksi akun TikTok (GetX), lewat Supabase Edge Function + TikTok Login Kit.
 class TikTokController extends GetxController with WidgetsBindingObserver {
   final TikTokService service;
   final bool autoLoad;
@@ -19,6 +21,8 @@ class TikTokController extends GetxController with WidgetsBindingObserver {
   final busy = false.obs;
   final statusMessage = 'Memeriksa status koneksi...'.obs;
 
+  static const _prefKey = 'tiktok_device_id';
+
   Timer? _poll;
   DateTime? _waitStarted;
 
@@ -30,7 +34,7 @@ class TikTokController extends GetxController with WidgetsBindingObserver {
   void onInit() {
     super.onInit();
     WidgetsBinding.instance.addObserver(this);
-    if (autoLoad) checkStatus();
+    if (autoLoad) ensureDeviceId().then((_) => checkStatus());
   }
 
   @override
@@ -46,6 +50,28 @@ class TikTokController extends GetxController with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && waitingLogin.value) {
       checkStatus(silent: true);
     }
+  }
+
+  /// Penanda acak perangkat ini (disimpan), dipakai server untuk
+  /// menyimpan koneksi TikTok milik perangkat ini.
+  Future<void> ensureDeviceId() async {
+    if (service.deviceId.isNotEmpty) return;
+    String? id;
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      id = prefs.getString(_prefKey);
+    } catch (_) {}
+    if (id == null || id.length < 16) {
+      final r = Random.secure();
+      const chars =
+          'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+      id = List.generate(32, (_) => chars[r.nextInt(chars.length)]).join();
+      try {
+        await prefs?.setString(_prefKey, id);
+      } catch (_) {}
+    }
+    service.deviceId = id;
   }
 
   /// Mengembalikan true jika baru saja berhasil terhubung.
@@ -103,7 +129,7 @@ class TikTokController extends GetxController with WidgetsBindingObserver {
       await service.logout();
       return null;
     } catch (_) {
-      return 'Gagal memutus koneksi. Periksa backend.';
+      return 'Gagal memutus koneksi. Periksa koneksi internet.';
     } finally {
       busy.value = false;
       await checkStatus(silent: true);

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../config.dart' as config;
 import '../controllers/app_controllers.dart';
 import '../controllers/tiktok_controller.dart';
+import '../services/system_alarm_service.dart';
 import '../services/tiktok_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/responsive.dart';
@@ -17,12 +18,9 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  // Preferensi lokal sederhana (setState diperbolehkan untuk kebutuhan kecil).
-  bool notificationsEnabled = true;
-  bool soundEnabled = true;
-
   TikTokController get tiktok => Get.find<TikTokController>();
   ThemeController get themeCtrl => Get.find<ThemeController>();
+  SettingsController get settings => Get.find<SettingsController>();
 
   void _snack(String text) {
     if (!mounted) return;
@@ -319,36 +317,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
               // Notifikasi
               const SectionHeader(title: 'Notifikasi'),
               Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      value: notificationsEnabled,
-                      onChanged: (v) =>
-                          setState(() => notificationsEnabled = v),
-                      secondary: const IconChip(
-                        icon: Icons.notifications_active_rounded,
-                        color: AppColors.purple,
-                        size: 36,
+                child: Obx(() {
+                  final notifOn = settings.notificationsEnabled.value;
+                  final soundOn = settings.soundEnabled.value;
+                  return Column(
+                    children: [
+                      SwitchListTile(
+                        value: notifOn,
+                        onChanged: settings.setNotifications,
+                        secondary: const IconChip(
+                          icon: Icons.notifications_active_rounded,
+                          color: AppColors.purple,
+                          size: 36,
+                        ),
+                        title: const Text('Notifikasi live'),
+                        subtitle: const Text(
+                          'Pop up alarm saat waktu jadwal live tiba',
+                        ),
                       ),
-                      title: const Text('Notifikasi live'),
-                      subtitle: const Text('Beri tahu saat live dimulai'),
-                    ),
-                    const Divider(indent: 68),
-                    SwitchListTile(
-                      value: soundEnabled && notificationsEnabled,
-                      onChanged: notificationsEnabled
-                          ? (v) => setState(() => soundEnabled = v)
-                          : null,
-                      secondary: const IconChip(
-                        icon: Icons.volume_up_rounded,
-                        color: AppColors.blue,
-                        size: 36,
+                      const Divider(indent: 68),
+                      SwitchListTile(
+                        value: soundOn && notifOn,
+                        onChanged: notifOn ? settings.setSound : null,
+                        secondary: const IconChip(
+                          icon: Icons.volume_up_rounded,
+                          color: AppColors.blue,
+                          size: 36,
+                        ),
+                        title: const Text('Suara'),
+                        subtitle: const Text(
+                          'Bunyikan suara alarm MyStreaming',
+                        ),
                       ),
-                      title: const Text('Suara'),
-                      subtitle: const Text('Putar suara saat notifikasi masuk'),
-                    ),
-                  ],
-                ),
+                      if (SystemAlarmService.instance.ready) ...[
+                        const Divider(indent: 68),
+                        ListTile(
+                          leading: const IconChip(
+                            icon: Icons.fullscreen_rounded,
+                            color: AppColors.purple,
+                            size: 36,
+                          ),
+                          title: const Text('Izin alarm penuh layar'),
+                          subtitle: const Text(
+                            'Izinkan "Tampil di atas aplikasi lain" agar '
+                            'alarm penuh layar saat memakai aplikasi lain.',
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () => SystemAlarmService.instance
+                              .openFullScreenSettings(),
+                        ),
+                        const Divider(indent: 68),
+                        ListTile(
+                          enabled: notifOn,
+                          leading: const IconChip(
+                            icon: Icons.alarm_on_rounded,
+                            color: AppColors.indigo,
+                            size: 36,
+                          ),
+                          title: const Text('Tes alarm'),
+                          subtitle: const Text(
+                            'Alarm berbunyi 10 detik lagi. Coba kunci layar '
+                            'atau buka aplikasi lain.',
+                          ),
+                          trailing: const Icon(Icons.play_circle_rounded),
+                          onTap: () async {
+                            final ok = await SystemAlarmService.instance
+                                .scheduleTest(sound: soundOn);
+                            _snack(
+                              ok
+                                  ? 'Alarm akan berbunyi 10 detik lagi.'
+                                  : 'Gagal memasang alarm. Periksa izin '
+                                        'notifikasi aplikasi.',
+                            );
+                          },
+                        ),
+                      ],
+                    ],
+                  );
+                }),
               ),
               const SizedBox(height: 24),
 
@@ -369,7 +415,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         size: 36,
                       ),
                       title: Text('MyStreaming'),
-                      subtitle: Text('Versi 1.0.0'),
+                      subtitle: Text('Versi ${config.appVersion}'),
                     ),
                     Divider(indent: 68),
                     ListTile(
@@ -389,7 +435,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         size: 36,
                       ),
                       title: Text('Server login TikTok'),
-                      subtitle: Text(config.backendUrl),
+                      subtitle: Text('Supabase Edge Function • tiktok'),
                     ),
                   ],
                 ),

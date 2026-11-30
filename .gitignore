@@ -46,3 +46,20 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Rahasia (Client Secret TikTok, dll.) — JANGAN di-commit
+.env
+*.env
+backend/data/
+
+# Dependensi Node.js (pasang ulang dengan `npm install`)
+node_modules/
+
+# Cache build Kotlin / Supabase CLI
+android/.kotlin/
+supabase/.temp/
+supabase/.branches/
+
+# Hasil build aplikasi: hanya file APK yang ikut repo (link unduh di README)
+Aplikasi_MyStreaming/*
+!Aplikasi_MyStreaming/*.apk

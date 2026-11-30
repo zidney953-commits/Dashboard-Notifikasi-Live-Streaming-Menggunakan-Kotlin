@@ -145,6 +145,16 @@ class SupabaseApi {
     return data as Map<String, dynamic>;
   }
 
+  /// Meminta database membuat notifikasi pengingat untuk jadwal yang
+  /// waktunya sudah tiba (juga dijalankan pg_cron setiap menit).
+  Future<void> sendDueReminders() => _send(
+    () => _client.post(
+      _uri('rpc/send_due_reminders'),
+      headers: _headers,
+      body: '{}',
+    ),
+  );
+
   // -------------------------------------------------------------------------
   // notifications
   // -------------------------------------------------------------------------

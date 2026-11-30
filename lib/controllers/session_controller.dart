@@ -2,7 +2,6 @@ import 'package:get/get.dart';
 
 import '../models/live_session.dart';
 import '../services/supabase_api.dart';
-import 'live_controller.dart';
 
 /// CRUD jadwal & riwayat live (GetX) melalui REST API Supabase.
 class SessionController extends GetxController {
@@ -87,12 +86,5 @@ class SessionController extends GetxController {
     } on ApiException catch (e) {
       return e.message;
     }
-  }
-
-  /// Memulai live dari jadwal yang sudah ada.
-  Future<String?> startNow(LiveSession session) async {
-    final error = await Get.find<LiveController>().startLive(session);
-    await fetch();
-    return error;
   }
 }

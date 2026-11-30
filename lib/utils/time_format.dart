@@ -48,3 +48,7 @@ String formatDateTime(DateTime t) {
   return '${days[t.weekday - 1]}, ${t.day.toString().padLeft(2, '0')} '
       '${months[t.month - 1]} ${t.year} • $hh.$mm';
 }
+
+/// Jam saja, mis. "19:30".
+String formatClock(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';

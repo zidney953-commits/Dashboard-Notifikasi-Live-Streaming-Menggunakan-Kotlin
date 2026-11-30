@@ -56,6 +56,12 @@ class LiveSession {
   final DateTime? startedAt;
   final DateTime? endedAt;
   final int peakViewers;
+
+  /// Kirim notifikasi pengingat saat waktu jadwal tiba.
+  final bool notifyEnabled;
+
+  /// Pengingat berbunyi (alarm) saat waktu jadwal tiba.
+  final bool soundEnabled;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -69,6 +75,8 @@ class LiveSession {
     this.startedAt,
     this.endedAt,
     this.peakViewers = 0,
+    this.notifyEnabled = true,
+    this.soundEnabled = true,
     this.createdAt,
     this.updatedAt,
   });
@@ -88,6 +96,8 @@ class LiveSession {
       startedAt: date('started_at'),
       endedAt: date('ended_at'),
       peakViewers: (json['peak_viewers'] as num?)?.toInt() ?? 0,
+      notifyEnabled: json['notify_enabled'] != false,
+      soundEnabled: json['sound_enabled'] != false,
       createdAt: date('created_at'),
       updatedAt: date('updated_at'),
     );
@@ -101,6 +111,8 @@ class LiveSession {
     'category': category,
     'status': status.value,
     'scheduled_at': scheduledAt?.toUtc().toIso8601String(),
+    'notify_enabled': notifyEnabled,
+    'sound_enabled': soundEnabled,
   };
 
   LiveSession copyWith({
@@ -110,6 +122,8 @@ class LiveSession {
     LiveStatus? status,
     DateTime? scheduledAt,
     bool clearSchedule = false,
+    bool? notifyEnabled,
+    bool? soundEnabled,
   }) => LiveSession(
     id: id,
     title: title ?? this.title,
@@ -120,6 +134,8 @@ class LiveSession {
     startedAt: startedAt,
     endedAt: endedAt,
     peakViewers: peakViewers,
+    notifyEnabled: notifyEnabled ?? this.notifyEnabled,
+    soundEnabled: soundEnabled ?? this.soundEnabled,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );

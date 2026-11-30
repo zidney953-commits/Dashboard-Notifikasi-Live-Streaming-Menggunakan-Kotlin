@@ -34,31 +34,40 @@ class TikTokStatus {
   bool get connected => user != null;
 }
 
-/// Komunikasi aplikasi dengan backend MyStreaming untuk login TikTok.
+/// Komunikasi aplikasi dengan Supabase Edge Function `tiktok` (login TikTok).
+///
+/// Client Secret TikTok hanya ada di Secret Supabase, tidak di aplikasi.
+/// Setiap perangkat punya [deviceId] acak sebagai penanda koneksinya.
 class TikTokService {
-  final String backendUrl;
+  /// Alamat fungsi, mis. `https://PROJECT.supabase.co/functions/v1/tiktok`.
+  final String functionUrl;
   final http.Client _client;
 
-  TikTokService(this.backendUrl, {http.Client? client})
+  /// Diisi oleh TikTokController saat aplikasi dibuka.
+  String deviceId;
+
+  TikTokService(this.functionUrl, {this.deviceId = '', http.Client? client})
     : _client = client ?? http.Client();
 
-  Uri _api(String path) => Uri.parse('$backendUrl$path');
+  Uri _api(String route, [Map<String, String> extra = const {}]) => Uri.parse(
+    '$functionUrl/$route',
+  ).replace(queryParameters: {'device': deviceId, ...extra});
 
-  /// Alamat foto profil (diteruskan lewat backend agar tampil di semua platform).
-  String avatarUrl(TikTokUser user) =>
-      '$backendUrl/api/tiktok/avatar'
-      '?v=${user.connectedAt?.millisecondsSinceEpoch ?? 0}';
+  /// Alamat foto profil (diteruskan lewat server agar tampil di semua platform).
+  String avatarUrl(TikTokUser user) => _api('avatar', {
+    'v': '${user.connectedAt?.millisecondsSinceEpoch ?? 0}',
+  }).toString();
 
   Future<TikTokStatus> status() async {
     try {
       final res = await _client
-          .get(_api('/api/tiktok/status'))
-          .timeout(const Duration(seconds: 6));
+          .get(_api('status'))
+          .timeout(const Duration(seconds: 12));
       if (res.statusCode != 200) {
         return TikTokStatus(
           backendReachable: false,
           user: null,
-          message: 'Backend merespons dengan kode ${res.statusCode}.',
+          message: 'Server TikTok merespons dengan kode ${res.statusCode}.',
         );
       }
       final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -77,33 +86,34 @@ class TikTokService {
           message: 'Akun TikTok terhubung.',
         );
       }
-      return const TikTokStatus(
+      return TikTokStatus(
         backendReachable: true,
         user: null,
-        message: 'Backend aktif, akun TikTok belum terhubung.',
+        message: data['configured'] == false
+            ? 'Server aktif, tetapi kunci TikTok belum diisi di Supabase.'
+            : 'Server aktif, akun TikTok belum terhubung.',
       );
     } catch (_) {
       return const TikTokStatus(
         backendReachable: false,
         user: null,
         message:
-            'Backend tidak dapat dihubungi. Pastikan server berjalan dan '
-            'HP satu jaringan dengan laptop.',
+            'Server TikTok tidak dapat dihubungi. Periksa koneksi internet.',
       );
     }
   }
 
-  /// Meminta URL login ke backend lalu membukanya.
+  /// Meminta URL login ke server lalu membukanya.
   ///
   /// Web: halaman berpindah ke TikTok lalu kembali ke aplikasi.
   /// Android / desktop: dibuka di browser; aplikasi menunggu hasilnya.
   Future<void> startLogin() async {
-    final query = <String, String>{'backend': backendUrl};
-    if (kIsWeb) query['return'] = Uri.base.toString();
+    final extra = <String, String>{};
+    if (kIsWeb) extra['return'] = Uri.base.removeFragment().toString();
 
     final res = await _client
-        .get(_api('/api/tiktok/login').replace(queryParameters: query))
-        .timeout(const Duration(seconds: 8));
+        .get(_api('login', extra))
+        .timeout(const Duration(seconds: 15));
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     if (res.statusCode != 200 || data['loginUrl'] == null) {
       throw Exception(data['message'] ?? 'Gagal menyiapkan login TikTok.');
@@ -118,8 +128,6 @@ class TikTokService {
   }
 
   Future<void> logout() async {
-    await _client
-        .post(_api('/api/tiktok/logout'))
-        .timeout(const Duration(seconds: 8));
+    await _client.post(_api('logout')).timeout(const Duration(seconds: 12));
   }
 }

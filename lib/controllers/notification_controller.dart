@@ -45,6 +45,10 @@ class NotificationController extends GetxController {
   Future<void> fetch({bool showLoading = false}) async {
     if (showLoading) isLoading.value = true;
     try {
+      // Pengingat jadwal dibuat dulu (abaikan jika gagal), lalu dibaca.
+      try {
+        await api.sendDueReminders();
+      } on ApiException catch (_) {}
       items.assignAll(await api.fetchNotifications());
       errorMessage.value = null;
     } on ApiException catch (e) {
