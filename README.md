@@ -33,10 +33,10 @@ Semua versi APK Android, diurutkan dari yang **paling lama** sampai **terbaru**:
 
 | Versi | Tanggal rilis | Perubahan utama | Ukuran | Unduh |
 |---|---|---|---|---|
-| 2.2.11,26 | 22 Nov 2026 | Mulai Live lewat aplikasi TikTok + konfirmasi "Sudah live di TikTok" | 55,4 MB | [⬇️ APK v2.2](https://github.com/zidney953-commits/Dashboard-Notifikasi-Live-Streaming-Menggunakan-Kotlin/raw/main/Aplikasi_MyStreaming/MyStreaming_v2.2.11%2C26.apk) |
-| 2.3.11,26 | 22 Nov 2026 | Alarm pengingat lewat sistem Android (muncul walau aplikasi ditutup) | 56,6 MB | [⬇️ APK v2.3](https://github.com/zidney953-commits/Dashboard-Notifikasi-Live-Streaming-Menggunakan-Kotlin/raw/main/Aplikasi_MyStreaming/MyStreaming_v2.3.11%2C26.apk) |
-| 2.4.11,26 | 22 Nov 2026 | Pop up alarm penuh layar, termasuk di atas aplikasi lain | 56,6 MB | [⬇️ APK v2.4](https://github.com/zidney953-commits/Dashboard-Notifikasi-Live-Streaming-Menggunakan-Kotlin/raw/main/Aplikasi_MyStreaming/MyStreaming_v2.4.11%2C26.apk) |
-| **2.5.11,26 (terbaru)** | 22 Nov 2026 | Alarm native Android: suara berulang 2 menit, penuh layar di mana saja | 55,5 MB | [⬇️ **APK v2.5**](https://github.com/zidney953-commits/Dashboard-Notifikasi-Live-Streaming-Menggunakan-Kotlin/raw/main/Aplikasi_MyStreaming/MyStreaming_v2.5.11%2C26.apk) |
+| 2.2.11,26 | 22 Nov 2026 | Mulai Live lewat aplikasi TikTok + konfirmasi "Sudah live di TikTok" | 55,4 MB | [⬇️ APK v2.2](Aplikasi_MyStreaming/MyStreaming_v2.2.11%2C26.apk?raw=true) |
+| 2.3.11,26 | 22 Nov 2026 | Alarm pengingat lewat sistem Android (muncul walau aplikasi ditutup) | 56,6 MB | [⬇️ APK v2.3](Aplikasi_MyStreaming/MyStreaming_v2.3.11%2C26.apk?raw=true) |
+| 2.4.11,26 | 22 Nov 2026 | Pop up alarm penuh layar, termasuk di atas aplikasi lain | 56,6 MB | [⬇️ APK v2.4](Aplikasi_MyStreaming/MyStreaming_v2.4.11%2C26.apk?raw=true) |
+| **2.5.11,26 (terbaru)** | 22 Nov 2026 | Alarm native Android: suara berulang 2 menit, penuh layar di mana saja | 55,5 MB | [⬇️ **APK v2.5**](Aplikasi_MyStreaming/MyStreaming_v2.5.11%2C26.apk?raw=true) |
 
 > Versi **1.0.0** dan **2.1.11,26** tidak tersedia untuk diunduh karena file APK-nya tertimpa sebelum setiap versi
 > disimpan sebagai file terpisah. Riwayat lengkapnya ada di [Riwayat versi](#riwayat-versi).
