@@ -13,6 +13,14 @@ live, mengirim notifikasi, membunyikan alarm pengingat penuh layar, dan terhubun
 Proyek ini juga menjadi objek penelitian paper *"Dashboard Notifikasi Live Streaming dengan Flutter (Dart): Evaluasi
 Code Sharing, Quota, dan Latensi Pembaruan"*.
 
+### 🌐 Coba versi web (tanpa instal)
+
+**https://zidney953-commits.github.io/MyStreaming-Apps/** — terhubung ke Supabase yang sama dengan aplikasi Android.
+Tampilan ponsel, tablet, dan laptop sekaligus: [device_preview.html](https://zidney953-commits.github.io/MyStreaming-Apps/device_preview.html).
+
+> Di versi web, alarm penuh layar dan tombol *Mulai Live* yang membuka aplikasi TikTok tidak berfungsi seperti di
+> Android; gunakan APK untuk mencoba semua fitur.
+
 ---
 
 ## Tim — Kelompok 3 (B3)
@@ -297,6 +305,19 @@ Aturan rilis APK:
 
 APK saat ini ditandatangani dengan *debug key*: bisa langsung dipasang di HP, tetapi perlu keystore sendiri sebelum
 diunggah ke Google Play.
+
+### Deploy versi web ke GitHub Pages
+
+Versi web dipublikasikan dari branch **`gh-pages`** repo MyStreaming-Apps
+(*Settings → Pages → Deploy from a branch → `gh-pages` / root*).
+
+```bash
+flutter build web --release --base-href /MyStreaming-Apps/
+# Git Bash: tambahkan MSYS_NO_PATHCONV=1 di depan perintah di atas agar path tidak diubah
+```
+
+Isi folder `build/web/` (ditambah file kosong `.nojekyll`) di-commit ke branch `gh-pages`, lalu di-push. Situs
+diperbarui otomatis dalam 1–2 menit.
 
 ---
 
